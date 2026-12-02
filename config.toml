@@ -1,0 +1,95 @@
+# Configuracion de switchdeals v1.0 (100% HTTP/API, sin navegador)
+# Las credenciales (TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, etc.) se leen de
+# variables de entorno (GitHub Secrets) o de un archivo .env local (ignorado por git).
+
+[general]
+data_dir = "data"
+timeout = 18.0
+retries = 2
+delay = 0.8              # segundos minimos entre peticiones al mismo dominio
+cache_ttl = 600          # cache HTTP local en segundos (usar --no-cache en CI)
+respect_robots = true
+max_workers = 5          # fuentes escaneadas en paralelo
+history_days = 180
+allow_used = false       # true para incluir 2a mano / seminuevos
+allow_marketplace = false # true para incluir vendedores externos de MediaMarkt
+
+[deals]
+# Rebaja minima real: al menos 1,00 EUR sobre PVP o respecto al ultimo precio visto.
+min_savings_eur = 1.00
+physical_min_price = 4.99
+# Anti-shovelware para Nintendo eShop (evita morralla de 0,99 EUR al -95%).
+digital_min_pvp = 14.99
+digital_min_price = 2.99
+digital_switch2_any_pvp = true
+digital_filter_shovelware = true
+
+[notify]
+# Dejalos vacios aqui y usa TELEGRAM_TOKEN / TELEGRAM_CHAT_ID en .env o GitHub Secrets.
+telegram_token = ""
+telegram_chat_id = ""
+send_images = true
+card_footer = "@OfertasSwitch"
+delay = 1.5
+# Prioridad FISICO > DIGITAL y orden Nintendo > AAA > Destacados > Resto:
+# - Fisico sale de inmediato en tarjetas (el stock se agota).
+# - Digital (eShop): top 3 en tarjetas + 1 mensaje resumen en epocas de muchas rebajas.
+max_physical_per_run = 10
+max_digital_per_run = 3
+digital_digest_enabled = true
+digital_digest_min_pending = 5
+digital_digest_max_items = 10
+cooldown_hours = 168     # 7 dias sin repetir el mismo juego+formato al mismo precio
+renotify_drop_eur = 1.00 # si vuelve a bajar al menos 1,00 EUR, avisa al instante
+# affiliate_amazon_tag = "tutienda-21"
+
+[sources]
+enabled = [
+  "game",
+  "todoconsolas",
+  "impactgame",
+  "mediamarkt",
+  "eshop",
+  # "amazon_paapi",      # activar si configuras AMAZON_ACCESS_KEY / SECRET_KEY / PARTNER_TAG
+]
+
+[sources.options.game]
+max_pages = 3
+
+[sources.options.todoconsolas]
+max_pages = 2
+
+[sources.options.impactgame]
+max_pages = 4
+
+[sources.options.mediamarkt]
+max_pages = 2
+
+[sources.options.eshop]
+switch2_rows = 200
+switch1_rows = 400
+
+# Feeds de catalogo de afiliados (Awin / TradeTracker / Tradedoubler) para
+# Fnac, Carrefour, El Corte Ingles, PcComponentes, etc.
+# Cuando tengas tu URL de feed, descomenta y pon la URL en GitHub Secrets:
+#
+# [[feeds]]
+# key = "elcorteingles"
+# label = "El Corte Ingles"
+# url = "${FEED_ECI_URL}"
+# format = "physical"
+# enabled = true
+#
+# [[feeds]]
+# key = "fnac"
+# label = "Fnac"
+# url = "${FEED_FNAC_URL}"
+# format = "physical"
+# enabled = true
+#
+# [[feeds]]
+# key = "carrefour"
+# label = "Carrefour"
+# url = "${FEED_CARREFOUR_URL}"
+# format = "physical"
+# enabled = true

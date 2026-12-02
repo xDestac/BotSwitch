@@ -1,0 +1,61 @@
+# Copia este archivo como config.toml y configura TELEGRAM_TOKEN / TELEGRAM_CHAT_ID
+# en un archivo .env local o como Secrets en GitHub Actions.
+
+[general]
+data_dir = "data"
+timeout = 18.0
+retries = 2
+delay = 0.8
+cache_ttl = 600
+respect_robots = true
+max_workers = 5
+history_days = 180
+allow_used = false
+allow_marketplace = false
+
+[deals]
+min_savings_eur = 1.00
+physical_min_price = 4.99
+digital_min_pvp = 14.99
+digital_min_price = 2.99
+digital_switch2_any_pvp = true
+digital_filter_shovelware = true
+
+[notify]
+telegram_token = ""
+telegram_chat_id = ""
+send_images = true
+card_footer = "@OfertasSwitch"
+delay = 1.5
+max_physical_per_run = 10
+max_digital_per_run = 3
+digital_digest_enabled = true
+digital_digest_min_pending = 5
+digital_digest_max_items = 10
+cooldown_hours = 168
+renotify_drop_eur = 1.00
+
+[sources]
+enabled = [
+  "game",
+  "todoconsolas",
+  "impactgame",
+  "mediamarkt",
+  "eshop",
+]
+
+[sources.options.game]
+max_pages = 3
+
+[sources.options.todoconsolas]
+max_pages = 3
+
+[sources.options.impactgame]
+max_pages = 4
+
+[sources.options.mediamarkt]
+max_pages = 2
+
+[sources.options.eshop]
+switch2_rows = 200
+switch1_rows = 400

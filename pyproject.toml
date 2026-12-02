@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "switchdeals"
+version = "1.0.0"
+description = "Bot automatico de ofertas de todo el catalogo de Nintendo Switch y Switch 2 (fisico y eShop) para Telegram"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["lxml>=5.0", "Pillow>=10.0"]
+
+[project.scripts]
+switchdeals = "switchdeals.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["switchdeals*"]

@@ -1,0 +1,127 @@
+name: Bot de Ofertas Switch / Switch 2
+
+on:
+  schedule:
+    # Físico (prioridad alta, stock limitado): cada 30 minutos
+    - cron: "*/30 * * * *"
+    # Digital eShop (dosificado + resumen Opción B): 4 veces al día en horario España
+    # 09:15, 13:15, 17:15 y 21:15 UTC = 10:15-22:15 (invierno) / 11:15-23:15 (verano)
+    - cron: "15 9,13,17,21 * * *"
+
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Qué catálogo escanear"
+        type: choice
+        default: "all"
+        options:
+          - all
+          - physical
+          - digital
+      dry_run:
+        description: "Modo prueba (genera tarjetas sin publicar en Telegram)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# Evita que dos ejecuciones escriban a la vez en la rama bot-state
+concurrency:
+  group: switchdeals-state
+  cancel-in-progress: false
+
+jobs:
+  scan-and-notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
+
+      - name: Instalar dependencias (lxml + Pillow + fuentes DejaVu)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: Restaurar base de datos (históricos y cooldowns) desde rama bot-state
+        run: |
+          mkdir -p data
+          if git ls-remote --exit-code --heads origin bot-state >/dev/null 2>&1; then
+            git fetch origin bot-state --depth=1
+            git show origin/bot-state:catalog.sqlite3 > data/catalog.sqlite3 || rm -f data/catalog.sqlite3
+            echo "Base de datos restaurada correctamente."
+          else
+            echo "Primera ejecución: se creará una base de datos nueva."
+          fi
+
+      - name: Determinar modo de ejecución
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "mode=${INPUT_MODE:-all}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=${INPUT_DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
+          elif [ "$SCHEDULE" = "15 9,13,17,21 * * *" ]; then
+            echo "mode=digital" >> "$GITHUB_OUTPUT"
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=physical" >> "$GITHUB_OUTPUT"
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Escanear catálogo y publicar en Telegram
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AMAZON_ACCESS_KEY: ${{ secrets.AMAZON_ACCESS_KEY }}
+          AMAZON_SECRET_KEY: ${{ secrets.AMAZON_SECRET_KEY }}
+          AMAZON_PARTNER_TAG: ${{ secrets.AMAZON_PARTNER_TAG }}
+          FEED_ECI_URL: ${{ secrets.FEED_ECI_URL }}
+          FEED_FNAC_URL: ${{ secrets.FEED_FNAC_URL }}
+          FEED_CARREFOUR_URL: ${{ secrets.FEED_CARREFOUR_URL }}
+          FEED_PCCOMPONENTES_URL: ${{ secrets.FEED_PCCOMPONENTES_URL }}
+        run: |
+          MODE="${{ steps.plan.outputs.mode }}"
+          DRY_RUN="${{ steps.plan.outputs.dry_run }}"
+          if [ "$DRY_RUN" = "true" ]; then
+            python -m switchdeals run --mode "$MODE" --no-cache --dry-run
+          else
+            python -m switchdeals run --mode "$MODE" --no-cache --notify
+          fi
+
+      - name: Guardar base de datos actualizada en rama bot-state
+        if: steps.plan.outputs.dry_run != 'true' && hashFiles('data/catalog.sqlite3') != ''
+        run: |
+          cp data/catalog.sqlite3 /tmp/catalog.sqlite3
+          git config user.name "switchdeals-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin bot-state >/dev/null 2>&1; then
+            git fetch origin bot-state --depth=1
+            git checkout -f -B bot-state origin/bot-state
+            git clean -fd
+          else
+            git checkout --orphan bot-state
+            git rm -rf . >/dev/null 2>&1 || true
+            git clean -fd
+          fi
+          cp /tmp/catalog.sqlite3 catalog.sqlite3
+          git add catalog.sqlite3
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(state): actualizar catálogo (${{ steps.plan.outputs.mode }})"
+            git push origin bot-state
+          else
+            echo "Sin cambios en catalog.sqlite3."
+          fi

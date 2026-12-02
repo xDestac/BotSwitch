@@ -1,0 +1,19 @@
+# Entorno virtual y cache de Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Secretos locales (NUNCA subir a GitHub)
+.env
+.env.*
+config.local.toml
+token.txt
+
+# Datos locales (perfiles viejos de navegador, cookies, logs, cache y SQLite local)
+# En GitHub Actions, catalog.sqlite3 se persiste aparte en la rama huerfana bot-state.
+data/
+tests/.tmp/
