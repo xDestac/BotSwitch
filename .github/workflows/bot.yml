@@ -2,11 +2,12 @@ name: Bot de Ofertas Switch / Switch 2
 
 on:
   schedule:
-    # Físico (prioridad alta, stock limitado): cada 30 minutos
-    - cron: "*/30 * * * *"
+    # Físico (prioridad alta, stock limitado): cada 30 min en minutos no punta (:07 y :37)
+    # GitHub suele descartar crons en :00 y :30 por saturación.
+    - cron: "7,37 * * * *"
     # Digital eShop (dosificado + resumen Opción B): 4 veces al día en horario España
-    # 09:15, 13:15, 17:15 y 21:15 UTC = 10:15-22:15 (invierno) / 11:15-23:15 (verano)
-    - cron: "15 9,13,17,21 * * *"
+    # 09:23, 13:23, 17:23 y 21:23 UTC = 10:23-22:23 (invierno) / 11:23-23:23 (verano)
+    - cron: "23 9,13,17,21 * * *"
 
   workflow_dispatch:
     inputs:
@@ -74,7 +75,7 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "mode=${INPUT_MODE:-all}" >> "$GITHUB_OUTPUT"
             echo "dry_run=${INPUT_DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
-          elif [ "$SCHEDULE" = "15 9,13,17,21 * * *" ]; then
+          elif [ "$SCHEDULE" = "23 9,13,17,21 * * *" ]; then
             echo "mode=digital" >> "$GITHUB_OUTPUT"
             echo "dry_run=false" >> "$GITHUB_OUTPUT"
           else
